@@ -1,0 +1,42 @@
+{% extends 'base.html' %}{% block title %}Search{% endblock %}{% block content %}<div class="page-intro"><p class="eyebrow">KNOWLEDGE LIBRARY</p><h1>Find a discussion.</h1><p class="muted">Search existing questions before starting a new one.</p></div><form class="filter-panel" method="get"><div class="field search-field"><label for="q">Keyword</label><input id="q" name="q" value="{{ q }}" placeholder="Search questions and topics..."></div><div class="field"><label>Department</label><select id="search_department_id" name="department_id"><option value="">All departments</option>{% for d in departments %}<option value="{{ d.id }}" {% if selected_department==d.id %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div><div class="field"><label>Semester</label><select id="search_semester_id" name="semester_id"><option value="">All semesters</option>{% for s in semesters %}<option value="{{ s.id }}" {% if selected_semester==s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div><div class="field"><label>Course</label><select id="search_course_id" name="course_id"><option value="">All courses</option>{% for c in courses %}<option value="{{ c.id }}" {% if selected_course==c.id %}selected{% endif %}>{{ c.code }} — {{ c.title }}</option>{% endfor %}</select></div><button class="button">Search</button></form><div class="section-heading"><h2>{{ results.total }} results</h2></div>{% if results.items %}<div class="question-list">{% for q in results.items %}<article class="question-card"><div class="question-stats"><strong>{{ q.answer_count }}</strong><span>answers</span></div><div class="question-content"><h3><a href="{{ url_for('questions.detail', question_id=q.id) }}">{{ q.title }}</a></h3><p>{{ q.body|truncate(180) }}</p><div class="meta"><span>{{ q.author.public_name(q.is_anonymous) }}</span><span>·</span><span>{{ q.course.code }}</span><span>·</span><span>{{ q.semester.name }}</span></div></div></article>{% endfor %}</div>{% else %}<div class="empty-state"><h3>No matching questions</h3><p>Try a different keyword or remove one of the filters.</p></div>{% endif %}<div class="pagination">{% if results.has_prev %}<a href="{{ url_for('questions.search', q=q, page=results.prev_num, department_id=selected_department, semester_id=selected_semester, course_id=selected_course) }}">← Previous</a>{% endif %}<span>Page {{ results.page }} of {{ results.pages }}</span>{% if results.has_next %}<a href="{{ url_for('questions.search', q=q, page=results.next_num, department_id=selected_department, semester_id=selected_semester, course_id=selected_course) }}">Next →</a>{% endif %}</div>
+<script>
+(() => {
+  const department = document.getElementById('search_department_id');
+  const semester = document.getElementById('search_semester_id');
+  const course = document.getElementById('search_course_id');
+  if (!department || !semester || !course) return;
+
+  let activeRequest = null;
+  const filterCourses = async () => {
+    if (activeRequest) activeRequest.abort();
+    activeRequest = new AbortController();
+    const previousCourse = course.value;
+    course.disabled = true;
+    const params = new URLSearchParams();
+    if (department.value) params.set('department_id', department.value);
+    if (semester.value) params.set('semester_id', semester.value);
+
+    try {
+      const response = await fetch(`/api/v1/courses?${params.toString()}`, { signal: activeRequest.signal });
+      if (!response.ok) throw new Error('Could not load courses');
+      const payload = await response.json();
+      const allowedIds = new Set((payload.data || []).map(item => String(item.id)));
+      for (const option of course.options) {
+        if (!option.value) continue;
+        option.hidden = !allowedIds.has(option.value);
+        option.disabled = option.hidden;
+      }
+      course.value = previousCourse && allowedIds.has(previousCourse) ? previousCourse : '';
+    } catch (error) {
+      if (error.name !== 'AbortError') console.error('Unable to filter courses:', error);
+    } finally {
+      if (!activeRequest.signal.aborted) course.disabled = false;
+    }
+  };
+
+  department.addEventListener('change', filterCourses);
+  semester.addEventListener('change', filterCourses);
+  filterCourses();
+})();
+</script>
+{% endblock %}

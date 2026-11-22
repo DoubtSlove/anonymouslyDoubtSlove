@@ -1,0 +1,59 @@
+{% extends 'base.html' %}{% block title %}{{ heading }}{% endblock %}{% block content %}<div class="form-panel wide-form"><p class="eyebrow">ACADEMIC DISCUSSION</p><h2>{{ heading }}</h2><p class="muted">Add enough context so other students can understand the problem.</p><form method="post">{{ form.hidden_tag() }}<div class="field">{{ form.title.label }}{{ form.title(placeholder='e.g. How does lexical analysis work?') }}{% for e in form.title.errors %}<small class="field-error">{{ e }}</small>{% endfor %}</div><div class="field">{{ form.body.label }}{{ form.body(rows=8, placeholder='Explain what you are trying to understand...') }}{% for e in form.body.errors %}<small class="field-error">{{ e }}</small>{% endfor %}</div><div class="field-grid three-col"><div class="field">{{ form.department_id.label }}{{ form.department_id() }}</div><div class="field">{{ form.semester_id.label }}{{ form.semester_id() }}</div><div class="field">{{ form.course_id.label }}{{ form.course_id() }}</div></div><label class="check-row">{{ form.is_anonymous() }}<span><strong>Hide my name publicly</strong><small>Your question will still be linked to your account securely, but other users will see “Anonymous”.</small></span></label><button class="button" type="submit">{{ 'Save changes' if 'Edit' in heading else 'Publish question' }} →</button></form></div>
+<script>
+(() => {
+  const department = document.getElementById('department_id');
+  const semester = document.getElementById('semester_id');
+  const course = document.getElementById('course_id');
+  if (!department || !semester || !course) return;
+
+  let activeRequest = null;
+  const filterCourses = async () => {
+    const selectedDepartment = department.value;
+    if (activeRequest) activeRequest.abort();
+    activeRequest = new AbortController();
+
+    const previousValue = course.value;
+    course.disabled = true;
+    const params = new URLSearchParams();
+    if (selectedDepartment) params.set('department_id', selectedDepartment);
+    if (semester.value) params.set('semester_id', semester.value);
+    const url = `/api/v1/courses?${params.toString()}`;
+
+    try {
+      const response = await fetch(url, { signal: activeRequest.signal });
+      if (!response.ok) throw new Error('Could not load courses');
+      const payload = await response.json();
+      const allowedIds = new Set((payload.data || []).map(item => String(item.id)));
+
+      for (const option of course.options) {
+        if (!option.value) continue;
+        option.hidden = !allowedIds.has(option.value);
+        option.disabled = option.hidden;
+      }
+
+      if (previousValue && allowedIds.has(previousValue)) {
+        course.value = previousValue;
+      } else {
+        const firstAvailable = Array.from(course.options).find(
+          option => option.value && !option.hidden
+        );
+        course.value = firstAvailable ? firstAvailable.value : '';
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        // Keep the current UI intact; server-side validation rejects mismatches.
+        console.error('Unable to filter courses:', error);
+      }
+    } finally {
+      if (!activeRequest.signal.aborted) {
+        course.disabled = false;
+      }
+    }
+  };
+
+  department.addEventListener('change', filterCourses);
+  semester.addEventListener('change', filterCourses);
+  filterCourses();
+})();
+</script>
+{% endblock %}
