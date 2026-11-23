@@ -18,8 +18,8 @@ COURSES = {
         ("CSE1201", "Programming Fundamentals", "1-2"),
         ("CSE2101", "Object Oriented Programming", "2-1"),
         ("CSE2202", "Data Structures and Algorithms", "2-2"),
-        ("CSE3101", "Object Oriented Programming 2", "3-2"),
-        ("CSE3201", "microprocessor", "3-2"),
+        ("CSE3101", "Object Oriented Programming 2", "3-1"),
+("CSE3201", "Microprocessor", "3-2"),
         ("CSE4101", "Software Engineering", "4-1"),
         ("CSE4201", "compiler", "4-2"),
 
