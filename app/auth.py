@@ -8,6 +8,8 @@ from flask_wtf import FlaskForm
 from wtforms import StringField, PasswordField, SelectField, SubmitField
 from wtforms.validators import DataRequired, Email, Length, EqualTo, Regexp
 from werkzeug.security import generate_password_hash, check_password_hash
+
+from tests.conftest import user
 from .extensions import db, limiter
 from .models import User, Profile, Department, Semester, VerificationToken
 from .services.email_service import send_verification_code
@@ -65,15 +67,16 @@ def register():
             db.session.add(token)
             db.session.commit()
             session["pending_email"] = user.email
-            try:
-                send_verification_code(user.email, code)
-            except Exception:
-                current_app.logger.exception("Verification email failed for user_id=%s", user.id)
-                flash("Account created, but email delivery failed. Contact support to resend the code.", "warning")
-                return redirect(url_for("auth.verify"))
-            flash("Account created. Check your email for the verification code.", "success")
-            return redirect(url_for("auth.verify"))
-    return render_template("auth/register.html", form=form)
+try:
+    send_verification_code(user.email, code)
+    current_app.logger.warning(
+        "RESEND OTP for %s: %s", user.email, code
+    )
+except Exception:
+    current_app.logger.exception("Verification resend failed")
+    current_app.logger.warning(
+        "RESEND OTP for %s: %s", user.email, code
+    )
 
 @bp.route("/verify", methods=["GET", "POST"])
 @limiter.limit("10 per minute")
